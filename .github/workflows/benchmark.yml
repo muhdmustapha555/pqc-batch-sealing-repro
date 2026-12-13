@@ -1,0 +1,72 @@
+name: CVAF-DS Benchmark
+
+on:
+  workflow_dispatch:
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show runner hardware
+        run: |
+          grep "model name" /proc/cpuinfo | head -1
+          nproc
+          free -h | head -2
+          uname -r
+          cat /etc/os-release | head -2
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build libssl-dev pkg-config unzip python3 python3-pip python3-venv
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install liboqs-python (compiles liboqs)
+        run: |
+          python3 -m venv venv
+          source venv/bin/activate
+          pip install --upgrade pip
+          pip install liboqs-python cryptography
+
+      - name: Download CVAF-DS v2 from Zenodo
+        run: |
+          RECORD_ID="REPLACE_WITH_ZENODO_RECORD_ID"
+          curl -L --retry 5 "https://zenodo.org/api/records/${RECORD_ID}" -o record.json
+          ZIP_URL=$(jq -r '.files[] | select(.key | test("CVAF"; "i")) | .links.self' record.json | head -1)
+          echo "Downloading: $ZIP_URL"
+          curl -L --retry 5 "$ZIP_URL" -o cvaf.zip
+          mkdir -p cvaf_ds
+          unzip -q cvaf.zip -d cvaf_ds
+          ls cvaf_ds
+
+      - name: Run sealing pipeline on real auditd data
+        run: |
+          source venv/bin/activate
+          export CVAF_ROOT=./cvaf_ds/CVAF-DS-v2
+          python3 seal_pipeline_real.py
+
+      - name: Run tamper detection on real auditd data
+        run: |
+          source venv/bin/activate
+          export CVAF_ROOT=./cvaf_ds/CVAF-DS-v2
+          python3 tamper_eval_real.py
+
+      - name: Rename outputs
+        run: |
+          mv table2_real_pipeline.csv table2_real_pipeline_ghactions.csv
+          mv table4_real_tamper.csv table4_real_tamper_ghactions.csv
+
+      - name: Upload benchmark results
+        uses: actions/upload-artifact@v4
+        with:
+          name: cvaf-benchmark-results
+          path: |
+            table2_real_pipeline_ghactions.csv
+            table4_real_tamper_ghactions.csv
+          retention-days: 30
