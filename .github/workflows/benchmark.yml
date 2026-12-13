@@ -36,7 +36,7 @@ jobs:
 
       - name: Download CVAF-DS v2 from Zenodo
         run: |
-          RECORD_ID="YOUR_NUMBER"
+          RECORD_ID="23475965"
           curl -L --retry 5 "https://zenodo.org/api/records/${RECORD_ID}" -o record.json
           ZIP_URL=$(jq -r '.files[] | select(.key | test("CVAF"; "i")) | .links.self' record.json | head -1)
           echo "Downloading: $ZIP_URL"
