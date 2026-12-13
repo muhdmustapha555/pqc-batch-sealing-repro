@@ -2,6 +2,8 @@ name: CVAF-DS Benchmark
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
 
 jobs:
   benchmark:
